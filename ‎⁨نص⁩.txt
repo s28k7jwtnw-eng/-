@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المحقق الذكي: تحدي التبرير الاستنتاجي</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خط Tajawal من Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#070b14',
+                            900: '#0b1120',
+                            800: '#131d33',
+                            700: '#1e2c4a',
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #070b14;
+            background-image: 
+                radial-gradient(circle at 15% 20%, rgba(245, 158, 11, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.07) 0%, transparent 40%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* تأثيرات حركية سلسة */
+        .fade-in-up {
+            animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .pulse-glow {
+            animation: pulseGlow 2.5s infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% {
+                box-shadow: 0 0 18px rgba(245, 158, 11, 0.25);
+            }
+            50% {
+                box-shadow: 0 0 32px rgba(245, 158, 11, 0.5);
+            }
+        }
+
+        /* تأثير بطاقات الخيارات */
+        .option-btn {
+            transition: all 0.22s ease;
+        }
+
+        .option-btn:not(:disabled):hover {
+            transform: translateY(-2px);
+            border-color: rgba(245, 158, 11, 0.65);
+            background-color: rgba(30, 44, 74, 0.9);
+        }
+
+        /* تأثير الكونفيتي */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- لوحة الكونفيتي للاحتفال عند الفوز -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- الحاوية الرئيسية للعبة -->
+    <main class="w-full max-w-2xl relative z-10">
+
+        <!-- الشريط العلوي (يظهر أثناء اللعب) -->
+        <header id="game-header" class="hidden mb-5 bg-navy-800/80 backdrop-blur-md border border-slate-700/70 rounded-2xl p-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <!-- العنوان المصغر -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gold-500/15 border border-gold-500/30 flex items-center justify-center text-gold-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-medium">ملف القضية</p>
+                        <p class="text-sm font-bold text-slate-100">السؤال <span id="current-q-num">1</span> من 5</p>
+                    </div>
+                </div>
+
+                <!-- النقاط وسلسلة الإجابات الصحيحة (Streak) -->
+                <div class="flex items-center gap-2.5">
+                    <div class="flex items-center gap-1.5 bg-navy-900/90 border border-orange-500/30 rounded-xl px-3 py-1.5" title="سلسلة الإجابات الصحيحة">
+                        <span class="text-base">🔥</span>
+                        <span class="text-xs text-slate-400 hidden sm:inline">السلسلة:</span>
+                        <span id="streak-count" class="text-sm font-extrabold text-orange-400">0</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 bg-navy-900/90 border border-gold-500/40 rounded-xl px-3.5 py-1.5">
+                        <span class="text-base">⭐</span>
+                        <span id="score-display" class="text-sm font-extrabold text-gold-400">0</span>
+                        <span class="text-xs text-slate-400">/ 100</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- شريط التقدم (Progress Bar) -->
+            <div class="w-full h-2.5 bg-navy-950 rounded-full overflow-hidden border border-slate-700/50">
+                <div id="progress-bar" class="h-full bg-gradient-to-l from-gold-400 to-amber-600 rounded-full transition-all duration-500 ease-out" style="width: 20%;"></div>
+            </div>
+        </header>
+
+        <!-- 1. شاشة البداية -->
+        <section id="start-screen" class="fade-in-up bg-navy-800/85 backdrop-blur-lg border border-slate-700/80 rounded-3xl p-6 sm:p-10 text-center shadow-2xl">
+            <!-- شارة الدرس -->
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold-500/10 border border-gold-500/30 text-gold-400 text-xs sm:text-sm font-bold mb-6">
+                <span>🔍</span>
+                <span>درس 1-4: التبرير الاستنتاجي (Deductive Reasoning)</span>
+            </div>
+
+            <!-- أيقونة المحقق (SVG) -->
+            <div class="w-24 h-24 mx-auto mb-6 rounded-3xl bg-gradient-to-br from-navy-700 to-navy-900 border-2 border-gold-500/40 flex items-center justify-center shadow-lg pulse-glow">
+                <svg class="w-12 h-12 text-gold-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 8v2.5l1.5 1.5" />
+                </svg>
+            </div>
+
+            <!-- عنوان اللعبة -->
+            <h1 class="text-3xl sm:text-4xl font-black text-white mb-3 leading-tight">
+                المحقق الذكي
+                <span class="block text-xl sm:text-2xl font-bold text-gold-400 mt-1">تحدي التبرير الاستنتاجي</span>
+            </h1>
+
+            <!-- وصف مختصر -->
+            <p class="text-slate-300 text-base sm:text-lg max-w-md mx-auto mb-8 leading-relaxed">
+                ساعد المحقق في حل القضايا باستخدام التبرير الاستنتاجي والاستقرائي!
+            </p>
+
+            <!-- بطاقات معلومات سريعة -->
+            <div class="grid grid-cols-3 gap-3 max-w-md mx-auto mb-8">
+                <div class="bg-navy-900/70 border border-slate-700/60 rounded-2xl p-3">
+                    <div class="text-xl font-extrabold text-gold-400">5</div>
+                    <div class="text-xs text-slate-400 mt-0.5">أسئلة قضايا</div>
+                </div>
+                <div class="bg-navy-900/70 border border-slate-700/60 rounded-2xl p-3">
+                    <div class="text-xl font-extrabold text-emerald-400">20</div>
+                    <div class="text-xs text-slate-400 mt-0.5">نقطة للسؤال</div>
+                </div>
+                <div class="bg-navy-900/70 border border-slate-700/60 rounded-2xl p-3">
+                    <div class="text-xl font-extrabold text-sky-400">100</div>
+                    <div class="text-xs text-slate-400 mt-0.5">الدرجة الكاملة</div>
+                </div>
+            </div>
+
+            <!-- زر البدء -->
+            <button id="start-btn" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-l from-gold-500 to-amber-600 hover:from-gold-400 hover:to-amber-500 text-navy-950 font-extrabold text-lg shadow-lg shadow-gold-500/20 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer">
+                ابدأ التحقيق الآن
+            </button>
+        </section>
+
+        <!-- 2. شاشة الأسئلة -->
+        <section id="quiz-screen" class="hidden bg-navy-800/85 backdrop-blur-lg border border-slate-700/80 rounded-3xl p-5 sm:p-8 shadow-2xl">
+            <!-- شارة القضية -->
+            <div class="flex items-center justify-between mb-4">
+                <span id="case-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-500/10 border border-gold-500/25 text-gold-400 text-xs font-bold">
+                    📁 القضية #1
+                </span>
+                <span class="text-xs text-slate-400">+20 نقطة للإجابة الصحيحة</span>
+            </div>
+
+            <!-- نص السؤال -->
+            <h2 id="question-text" class="text-lg sm:text-xl font-bold text-white leading-relaxed mb-6">
+                <!-- يُملأ ديناميكياً -->
+            </h2>
+
+            <!-- قائمة الخيارات -->
+            <div id="options-container" class="flex flex-col gap-3">
+                <!-- تُملأ ديناميكياً -->
+            </div>
+
+            <!-- مربع التفسير التعليمي (التغذية الراجعة الفورية) -->
+            <div id="feedback-box" class="hidden mt-6 rounded-2xl p-4 sm:p-5 border transition-all duration-300 fade-in-up">
+                <div class="flex items-start gap-3">
+                    <div id="feedback-icon" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-lg font-bold"></div>
+                    <div class="flex-1">
+                        <h3 id="feedback-title" class="font-extrabold text-base mb-1"></h3>
+                        <p id="feedback-text" class="text-sm text-slate-200 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- زر التالي / النتيجة النهائية -->
+            <div class="mt-6 flex justify-end">
+                <button id="next-btn" class="hidden w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-l from-gold-500 to-amber-600 hover:from-gold-400 hover:to-amber-500 text-navy-950 font-extrabold text-base shadow-lg shadow-gold-500/20 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer">
+                    السؤال التالي
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. شاشة النهاية -->
+        <section id="result-screen" class="hidden bg-navy-800/85 backdrop-blur-lg border border-slate-700/80 rounded-3xl p-6 sm:p-10 text-center shadow-2xl">
+            <div id="result-emoji" class="text-6xl mb-4">🏆</div>
+
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold-500/15 border border-gold-500/35 text-gold-400 text-sm font-bold mb-3">
+                <span>تقرير التحقيق النهائي</span>
+            </div>
+
+            <h2 id="result-rank" class="text-3xl sm:text-4xl font-black text-white mb-2">
+                محقق خبير
+            </h2>
+            <p id="result-message" class="text-slate-300 text-sm sm:text-base max-w-md mx-auto mb-8 leading-relaxed">
+                أداء مذهل! لقد أثبتّ براعتك في التمييز بين التبرير الاستنتاجي والاستقرائي.
+            </p>
+
+            <!-- إحصائيات النتيجة -->
+            <div class="grid grid-cols-2 gap-4 max-w-md mx-auto mb-8">
+                <div class="bg-navy-900/80 border border-gold-500/30 rounded-2xl p-4">
+                    <p class="text-xs text-slate-400 mb-1">النتيجة النهائية</p>
+                    <p class="text-3xl font-black text-gold-400"><span id="final-score">0</span><span class="text-base text-slate-500 font-bold"> / 100</span></p>
+                </div>
+                <div class="bg-navy-900/80 border border-emerald-500/30 rounded-2xl p-4">
+                    <p class="text-xs text-slate-400 mb-1">الإجابات الصحيحة</p>
+                    <p class="text-3xl font-black text-emerald-400"><span id="final-correct">0</span><span class="text-base text-slate-500 font-bold"> / 5</span></p>
+                </div>
+            </div>
+
+            <!-- زر إعادة التحقيق -->
+            <button id="restart-btn" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-l from-gold-500 to-amber-600 hover:from-gold-400 hover:to-amber-500 text-navy-950 font-extrabold text-lg shadow-lg shadow-gold-500/20 transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer">
+                إعادة التحقيق
+            </button>
+        </section>
+
+    </main>
+
+    <script>
+        // بيانات الأسئلة الخمسة المبنية مباشرة على صفحة الدرس المرفقة
+        const questions = [
+            {
+                question: "ما هو الأساس الذي يعتمد عليه التبرير الاستنتاجي للوصول إلى نتائج منطقية؟",
+                options: [
+                    "حقائق وقواعد وتعريفات وخصائص",
+                    "أنماط من الأمثلة والمشاهدات فقط",
+                    "التخمين العشوائي",
+                    "التجارب غير المؤكدة"
+                ],
+                correctIndex: 0,
+                explanation: "يستعمل التبرير الاستنتاجي حقائق وقواعد وتعريفات وخصائص من أجل الوصول إلى نتائج منطقية من عبارات معطاة."
+            },
+            {
+                question: "في كل مرة تستخدم هند الخلطة الجاهزة لإعداد قالب كيك، تلاحظ أن قالبها صغير لا يكفي لخبز الكيك، فجهزت اليوم خلطة الكيك واستنتجت أن قالبها لن يكفي. ما نوع التبرير هنا؟",
+                options: [
+                    "التبرير الاستقرائي",
+                    "التبرير الاستنتاجي",
+                    "قانون الفصل المنطقي",
+                    "المثال المضاد"
+                ],
+                correctIndex: 0,
+                explanation: "اعتمدت هند على المشاهدات والتكرار للتوصل إلى النتيجة، لذا فقد استعملت التبرير الاستقرائي."
+            },
+            {
+                question: "تأخر مشاري مرتين عن الحضور إلى مقر العمل في الوقت المحدد، فاستنتج أنه سيتم خصم 5% من أجر اليومين بناءً على عقده الوظيفي. ما نوع التبرير هنا؟",
+                options: [
+                    "التبرير الاستنتاجي",
+                    "التبرير الاستقرائي",
+                    "تخمين قائم على نمط",
+                    "ملاحظة عشوائية"
+                ],
+                correctIndex: 0,
+                explanation: "اعتمد مشاري على حقائق وقواعد ينص عليها عقده الوظيفي، لذلك فقد استعمل التبرير الاستنتاجي."
+            },
+            {
+                question: "يُجري طالب تجربة دمج الألوان في المختبر، فقام بثلاث محاولات فاكتشف أنه كلما زادت كمية اللون الأسود كانت درجة اللون الرمادي أغمق. ما نوع التبرير؟",
+                options: [
+                    "التبرير الاستقرائي",
+                    "التبرير الاستنتاجي",
+                    "حقيقة رياضية ثابتة",
+                    "قانون القياس المنطقي"
+                ],
+                correctIndex: 0,
+                explanation: "توصل الطالب إلى النتيجة بناءً على محاولات ومشاهدات وتجارب متكررة، وهذا هو التبرير الاستقرائي."
+            },
+            {
+                question: "دُعي خالدٌ إلى حفل عشاء، وقد حضر جميع المدعوين الحفل؛ إذن فقد حضر خالد الحفل. ما نوع التبرير هنا؟",
+                options: [
+                    "التبرير الاستنتاجي",
+                    "التبرير الاستقرائي",
+                    "تخمين من مشاهدات",
+                    "تجربة معملية"
+                ],
+                correctIndex: 0,
+                explanation: "النتيجة مبنية على حقائق وعبارات معطاة (خالد مدعو + جميع المدعوين حضروا)، إذن هو تبرير استنتاجي."
+            }
+        ];
+
+        const optionLetters = ["أ", "ب", "ج", "د"];
+
+        // متغيرات حالة اللعبة
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let correctCount = 0;
+        let streak = 0;
+        let isAnswered = false;
+
+        // عناصر DOM
+        const startScreen = document.getElementById("start-screen");
+        const quizScreen = document.getElementById("quiz-screen");
+        const resultScreen = document.getElementById("result-screen");
+        const gameHeader = document.getElementById("game-header");
+
+        const startBtn = document.getElementById("start-btn");
+        const nextBtn = document.getElementById("next-btn");
+        const restartBtn = document.getElementById("restart-btn");
+
+        const currentQNumEl = document.getElementById("current-q-num");
+        const caseBadgeEl = document.getElementById("case-badge");
+        const progressBarEl = document.getElementById("progress-bar");
+        const scoreDisplayEl = document.getElementById("score-display");
+        const streakCountEl = document.getElementById("streak-count");
+
+        const questionTextEl = document.getElementById("question-text");
+        const optionsContainerEl = document.getElementById("options-container");
+        const feedbackBoxEl = document.getElementById("feedback-box");
+        const feedbackIconEl = document.getElementById("feedback-icon");
+        const feedbackTitleEl = document.getElementById("feedback-title");
+        const feedbackTextEl = document.getElementById("feedback-text");
+
+        const finalScoreEl = document.getElementById("final-score");
+        const finalCorrectEl = document.getElementById("final-correct");
+        const resultRankEl = document.getElementById("result-rank");
+        const resultMessageEl = document.getElementById("result-message");
+        const resultEmojiEl = document.getElementById("result-emoji");
+
+        // دالة لخلط ترتيب الخيارات مع الاحتفاظ بمؤشر الإجابة الصحيحة
+        function shuffleOptions(options, correctIndex) {
+            const items = options.map((text, idx) => ({
+                text,
+                isCorrect: idx === correctIndex
+            }));
+            for (let i = items.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [items[i], items[j]] = [items[j], items[i]];
+            }
+            return items;
+        }
+
+        // بدء اللعبة
+        function startGame() {
+            currentQuestionIndex = 0;
+            score = 0;
+            correctCount = 0;
+            streak = 0;
+            isAnswered = false;
+
+            scoreDisplayEl.textContent = "0";
+            streakCountEl.textContent = "0";
+
+            startScreen.classList.add("hidden");
+            resultScreen.classList.add("hidden");
+            gameHeader.classList.remove("hidden");
+            quizScreen.classList.remove("hidden");
+
+            stopConfetti();
+            loadQuestion();
+        }
+
+        // عرض السؤال الحالي
+        function loadQuestion() {
+            isAnswered = false;
+            const q = questions[currentQuestionIndex];
+            const qNumber = currentQuestionIndex + 1;
+
+            // إعادة تفعيل حركة الظهور
+            quizScreen.classList.remove("fade-in-up");
+            void quizScreen.offsetWidth;
+            quizScreen.classList.add("fade-in-up");
+
+            currentQNumEl.textContent = qNumber;
+            caseBadgeEl.textContent = `📁 القضية #${qNumber}`;
+            progressBarEl.style.width = `${(qNumber / questions.length) * 100}%`;
+            questionTextEl.textContent = q.question;
+
+            // إخفاء مربع التفسير وزر التالي
+            feedbackBoxEl.classList.add("hidden");
+            nextBtn.classList.add("hidden");
+
+            // إنشاء أزرار الخيارات بترتيب عشوائي
+            optionsContainerEl.innerHTML = "";
+            const shuffled = shuffleOptions(q.options, q.correctIndex);
+
+            shuffled.forEach((opt, idx) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.dataset.correct = opt.isCorrect ? "true" : "false";
+                btn.className = "option-btn w-full flex items-center gap-3.5 text-right p-4 rounded-2xl bg-navy-900/75 border-2 border-slate-700/80 text-slate-100 font-medium text-sm sm:text-base cursor-pointer";
+
+                btn.innerHTML = `
+                    <span class="letter-badge w-8 h-8 rounded-xl bg-navy-800 border border-slate-600/80 text-gold-400 font-bold text-sm flex items-center justify-center shrink-0">
+                        ${optionLetters[idx]}
+                    </span>
+                    <span class="flex-1 leading-snug">${opt.text}</span>
+                `;
+
+                btn.addEventListener("click", () => handleAnswer(btn, opt.isCorrect, q.explanation));
+                optionsContainerEl.appendChild(btn);
+            });
+        }
+
+        // معالجة اختيار الإجابة
+        function handleAnswer(selectedBtn, isCorrect, explanation) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const allButtons = optionsContainerEl.querySelectorAll("button");
+
+            // تعطيل جميع الأزرار وإبراز الإجابة الصحيحة
+            allButtons.forEach((btn) => {
+                btn.disabled = true;
+                btn.classList.remove("cursor-pointer");
+                const badge = btn.querySelector(".letter-badge");
+
+                if (btn.dataset.correct === "true") {
+                    btn.className = "w-full flex items-center gap-3.5 text-right p-4 rounded-2xl bg-emerald-500/15 border-2 border-emerald-500 text-emerald-100 font-bold text-sm sm:text-base";
+                    badge.className = "letter-badge w-8 h-8 rounded-xl bg-emerald-500 text-navy-950 font-black text-sm flex items-center justify-center shrink-0";
+                    badge.textContent = "✓";
+                } else if (btn === selectedBtn && !isCorrect) {
+                    btn.className = "w-full flex items-center gap-3.5 text-right p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-500/80 text-rose-100 font-bold text-sm sm:text-base";
+                    badge.className = "letter-badge w-8 h-8 rounded-xl bg-rose-500 text-white font-black text-sm flex items-center justify-center shrink-0";
+                    badge.textContent = "✕";
+                } else {
+                    btn.classList.add("opacity-45");
+                }
+            });
+
+            // تحديث النقاط والسلسلة
+            if (isCorrect) {
+                score += 20;
+                correctCount++;
+                streak++;
+                scoreDisplayEl.textContent = score;
+                streakCountEl.textContent = streak;
+
+                feedbackBoxEl.className = "mt-6 rounded-2xl p-4 sm:p-5 border border-emerald-500/40 bg-emerald-500/10 fade-in-up";
+                feedbackIconEl.className = "w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-lg font-bold";
+                feedbackIconEl.textContent = "✓";
+                feedbackTitleEl.className = "font-extrabold text-base mb-1 text-emerald-400";
+                feedbackTitleEl.textContent = "إجابة صحيحة! أحسنت أيها المحقق (+20 نقطة)";
+            } else {
+                streak = 0;
+                streakCountEl.textContent = streak;
+
+                feedbackBoxEl.className = "mt-6 rounded-2xl p-4 sm:p-5 border border-rose-500/40 bg-rose-500/10 fade-in-up";
+                feedbackIconEl.className = "w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 text-lg font-bold";
+                feedbackIconEl.textContent = "✕";
+                feedbackTitleEl.className = "font-extrabold text-base mb-1 text-rose-400";
+                feedbackTitleEl.textContent = "إجابة غير دقيقة! إليك الدليل الصحيح:";
+            }
+
+            feedbackTextEl.textContent = explanation;
+            feedbackBoxEl.classList.remove("hidden");
+
+            // نص زر الانتقال
+            if (currentQuestionIndex === questions.length - 1) {
+                nextBtn.textContent = "عرض النتيجة النهائية";
+            } else {
+                nextBtn.textContent = "السؤال التالي";
+            }
+            nextBtn.classList.remove("hidden");
+        }
+
+        // الانتقال للسؤال التالي أو شاشة النهاية
+        function handleNext() {
+            if (currentQuestionIndex < questions.length - 1) {
+                currentQuestionIndex++;
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        // عرض شاشة النتيجة النهائية
+        function showResults() {
+            quizScreen.classList.add("hidden");
+            gameHeader.classList.add("hidden");
+            resultScreen.classList.remove("hidden");
+            resultScreen.classList.add("fade-in-up");
+
+            finalScoreEl.textContent = score;
+            finalCorrectEl.textContent = correctCount;
+
+            if (score >= 80) {
+                resultEmojiEl.textContent = "🏆";
+                resultRankEl.textContent = "محقق خبير";
+                resultMessageEl.textContent = "عمل مذهل! لقد أثبتّ مهارة فائقة في استخدام التبرير الاستنتاجي والاستقرائي لحل القضايا.";
+                launchConfetti();
+            } else if (score === 60) {
+                resultEmojiEl.textContent = "🕵️‍♂️";
+                resultRankEl.textContent = "محقق واعد";
+                resultMessageEl.textContent = "أداء جيد جداً! أنت في الطريق الصحيح لتصبح محققاً محترفاً. راجع التفسيرات وحاول مجدداً للوصول للعلامة الكاملة.";
+            } else {
+                resultEmojiEl.textContent = "📋";
+                resultRankEl.textContent = "تحتاج لمراجعة الأدلة";
+                resultMessageEl.textContent = "لا بأس! راجع الفرق بين التبرير الاستنتاجي (حقائق وقواعد) والاستقرائي (مشاهدات وأنماط) وأعد التحقيق.";
+            }
+        }
+
+        // ربط الأحداث
+        startBtn.addEventListener("click", startGame);
+        nextBtn.addEventListener("click", handleNext);
+        restartBtn.addEventListener("click", startGame);
+
+        // ==========================================
+        // مؤثرات الكونفيتي (Canvas) عند الفوز
+        // ==========================================
+        const confettiCanvas = document.getElementById("confetti-canvas");
+        const ctx = confettiCanvas.getContext("2d");
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function resizeCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        function launchConfetti() {
+            stopConfetti();
+            const colors = ["#fbbf24", "#f59e0b", "#10b981", "#34d399", "#38bdf8", "#ffffff"];
+            confettiParticles = Array.from({ length: 120 }, () => ({
+                x: Math.random() * confettiCanvas.width,
+                y: Math.random() * -confettiCanvas.height * 0.5,
+                w: Math.random() * 9 + 5,
+                h: Math.random() * 6 + 4,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 3,
+                vy: Math.random() * 3.5 + 2.5,
+                angle: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.15
+            }));
+
+            function animate() {
+                ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                confettiParticles.forEach((p) => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.angle += p.spin;
+
+                    if (p.y > confettiCanvas.height + 20) {
+                        p.y = -20;
+                        p.x = Math.random() * confettiCanvas.width;
+                    }
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.angle);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                confettiAnimId = requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        function stopConfetti() {
+            if (confettiAnimId) {
+                cancelAnimationFrame(confettiAnimId);
+                confettiAnimId = null;
+            }
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+    </script>
+</body>
+</html>
